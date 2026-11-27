@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0D9B78">
+<title>FitMate AI</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#F1F5F2;--card:#fff;--ink:#14201C;--mute:#5E6F68;--line:#DCE5E0;--acc:#0D9B78;--acc2:#0A7A5E;--warn:#C8432B}
+@media(prefers-color-scheme:dark){:root{--bg:#0F1613;--card:#18221E;--ink:#E8F0EC;--mute:#97A9A1;--line:#2A3832;--acc:#2BC49C;--acc2:#5DDDB9;--warn:#FF7B61}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,"Segoe UI",Tahoma,Arial,sans-serif;line-height:1.5}
+main{max-width:640px;margin:0 auto;padding:16px 14px 40px}
+header{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+h1{margin:0;font-size:1.5rem}
+h2{margin:0 0 10px;font-size:1.05rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:10px 14px;background:var(--acc);color:#fff;font-weight:600}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+button.mic.on{background:var(--warn)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--acc2);outline-offset:2px}
+input{font:inherit;width:100%;padding:10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+label{display:block;font-size:.85rem;color:var(--mute);margin-bottom:4px}
+.row{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.actions{display:flex;gap:8px}.actions .add{flex:1}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center}
+.stats b{display:block;font-size:1.35rem}.stats span{font-size:.8rem;color:var(--mute)}
+.tip{border-inline-start:4px solid var(--acc);padding-inline-start:10px}
+.item{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line)}
+.item:last-child{border:0}.item small{color:var(--mute)}
+.item button{background:transparent;color:var(--warn);padding:6px 10px}
+#msg{min-height:1.3em;font-size:.88rem;color:var(--mute);margin-top:8px}
+svg text{fill:var(--mute);font-size:11px}
+.empty{color:var(--mute);text-align:center;padding:10px}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>FitMate AI 💪</h1>
+  <button class="ghost" id="lang"></button>
+</header>
+
+<section class="card tip" aria-live="polite"><span id="tip"></span></section>
+
+<section class="card">
+  <h2 id="tNew"></h2>
+  <label for="ex" id="lEx"></label>
+  <input id="ex" list="exlist" autocomplete="off">
+  <datalist id="exlist"></datalist>
+  <div class="row">
+    <div><label for="sets" id="lSets"></label><input id="sets" type="number" min="1" inputmode="numeric" value="3"></div>
+    <div><label for="reps" id="lReps"></label><input id="reps" type="number" min="1" inputmode="numeric" value="10"></div>
+    <div><label for="wt" id="lWt"></label><input id="wt" type="number" min="0" step="0.5" inputmode="decimal" value="20"></div>
+  </div>
+  <div class="actions">
+    <button class="add" id="add"></button>
+    <button class="mic" id="mic" aria-label="mic">🎤</button>
+  </div>
+  <div id="msg" role="status"></div>
+</section>
+
+<section class="card">
+  <div class="stats">
+    <div><b id="sWeek">0</b><span id="lWeek"></span></div>
+    <div><b id="sVol">0</b><span id="lVol"></span></div>
+    <div><b id="sTotal">0</b><span id="lTotal"></span></div>
+  </div>
+</section>
+
+<section class="card">
+  <h2 id="tChart"></h2>
+  <svg id="chart" viewBox="0 0 320 140" width="100%" role="img"></svg>
+</section>
+
+<section class="card">
+  <h2 id="tHist"></h2>
+  <div id="list"></div>
+</section>
+</main>
+
+<script>
+const EX=[
+["Bench Press","بنش برس"],["Incline Dumbbell Press","بنش مائل دمبل"],["Chest Fly","تفتيح صدر"],["Push Up","ضغط"],
+["Lat Pulldown","سحب عالي"],["Barbell Row","سحب بار"],["Pull Up","عقلة"],["Shoulder Press","ضغط كتف"],
+["Lateral Raise","رفرفة جانبي"],["Bicep Curl","بايسبس"],["Triceps Pushdown","ترايسبس"],["Squat","سكوات"],
+["Leg Press","ليج برس"],["Leg Curl","ليج كيرل"],["Deadlift","ديدلفت"],["Plank","بلانك"]];
+const T={
+ ar:{lang:"English",new:"سجّل تمرين",ex:"التمرين",sets:"المجموعات",reps:"التكرارات",wt:"الوزن (كجم)",add:"حفظ التمرين",
+  week:"تمارين الأسبوع",vol:"حجم الأسبوع (كجم)",total:"كل التمارين",chart:"حجم التمرين آخر 7 أيام",hist:"السجل",
+  empty:"مفيش تمارين لسه. سجّل أول تمرين.",saved:"اتحفظ ✅",need:"اكتب اسم التمرين",nomic:"المتصفح ده مش بيدعم الصوت. جرّب كروم.",
+  listen:"بسمعك... قول مثلاً: بنش برس 4 مجموعات 10 تكرار 60 كيلو",heard:"سمعت: ",tipNone:"ابدأ بأول تمرين النهارده.",
+  tipToday:"سجّلت تمرين النهارده. كمّل كده 👏",tipGap:d=>`عدّى ${d} يوم من آخر تمرين. ابدأ بتمرين خفيف النهارده.`,del:"حذف",pr:"أعلى وزن"},
+ en:{lang:"عربي",new:"Log a workout",ex:"Exercise",sets:"Sets",reps:"Reps",wt:"Weight (kg)",add:"Save workout",
+  week:"Workouts this week",vol:"Week volume (kg)",total:"All workouts",chart:"Volume, last 7 days",hist:"History",
+  empty:"No workouts yet. Log your first one.",saved:"Saved ✅",need:"Enter an exercise name",nomic:"This browser has no voice input. Try Chrome.",
+  listen:"Listening... say: bench press 4 sets 10 reps 60 kg",heard:"Heard: ",tipNone:"Log your first workout today.",
+  tipToday:"You trained today. Keep it up 👏",tipGap:d=>`${d} days since your last workout. Start light today.`,del:"Delete",pr:"Best weight"}
+};
+let lang=localStorage.getItem("fm_lang")||"ar";
+let data=[];
+try{data=JSON.parse(localStorage.getItem("fm_data")||"[]")}catch(e){data=[]}
+const $=id=>document.getElementById(id);
+const t=k=>T[lang][k];
+const save=()=>{try{localStorage.setItem("fm_data",JSON.stringify(data))}catch(e){}};
+const dayKey=d=>{const x=new Date(d);return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
+const vol=w=>w.sets*w.reps*w.wt;
+const name=w=>{const e=EX.find(x=>x[0]===w.ex||x[1]===w.ex);return e?(lang==="ar"?e[1]:e[0]):w.ex};
+
+function labels(){
+ document.documentElement.lang=lang;document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+ $("lang").textContent=t("lang");$("tNew").textContent=t("new");$("lEx").textContent=t("ex");
+ $("lSets").textContent=t("sets");$("lReps").textContent=t("reps");$("lWt").textContent=t("wt");
+ $("add").textContent=t("add");$("lWeek").textContent=t("week");$("lVol").textContent=t("vol");
+ $("lTotal").textContent=t("total");$("tChart").textContent=t("chart");$("tHist").textContent=t("hist");
+ $("exlist").innerHTML=EX.map(e=>`<option value="${lang==="ar"?e[1]:e[0]}">`).join("");
+}
+
+function render(){
+ const now=new Date(),weekAgo=Date.now()-7*864e5;
+ const wk=data.filter(w=>w.at>=weekAgo);
+ $("sWeek").textContent=new Set(wk.map(w=>dayKey(w.at))).size;
+ $("sVol").textContent=Math.round(wk.reduce((a,w)=>a+vol(w),0)).toLocaleString();
+ $("sTotal").textContent=data.length;
+ // tip
+ if(!data.length)$("tip").textContent=t("tipNone");
+ else{const last=Math.max(...data.map(w=>w.at));const gap=Math.floor((new Date(dayKey(now))-new Date(dayKey(last)))/864e5);
+  $("tip").textContent=gap<=0?t("tipToday"):t("tipGap")(gap)}
+ // chart
+ const days=[...Array(7)].map((_,i)=>{const d=new Date(Date.now()-(6-i)*864e5);return{k:dayKey(d),l:d.getDate(),v:0}});
+ data.forEach(w=>{const d=days.find(x=>x.k===dayKey(w.at));if(d)d.v+=vol(w)});
+ const max=Math.max(1,...days.map(d=>d.v));
+ $("chart").innerHTML=days.map((d,i)=>{const h=Math.round(d.v/max*100),x=12+i*44;
+  return `<rect x="${x}" y="${115-h}" width="30" height="${Math.max(h,d.v?3:1)}" rx="5" fill="var(--acc)" opacity="${d.v?1:.25}"/><text x="${x+15}" y="132" text-anchor="middle">${d.l}</text>`}).join("");
+ // list
+ const best={};data.forEach(w=>{best[w.ex]=Math.max(best[w.ex]||0,w.wt)});
+ $("list").innerHTML=data.length?[...data].sort((a,b)=>b.at-a.at).slice(0,40).map(w=>
+  `<div class="item"><div><b>${name(w)}</b><br><small>${w.sets}×${w.reps} · ${w.wt} kg · ${new Date(w.at).toLocaleDateString(lang==="ar"?"ar-EG":"en-GB")}${w.wt===best[w.ex]?" · 🏅 "+t("pr"):""}</small></div>
+  <button data-id="${w.id}" aria-label="${t("del")}">${t("del")}</button></div>`).join("")
+  :`<div class="empty">${t("empty")}</div>`;
+}
+
+function say(s){$("msg").textContent=s}
+function addWorkout(){
+ const ex=$("ex").value.trim();if(!ex){say(t("need"));$("ex").focus();return}
+ const w={id:Date.now(),at:Date.now(),ex,sets:+$("sets").value||1,reps:+$("reps").value||1,wt:+$("wt").value||0};
+ data.push(w);save();render();say(t("saved"));
+}
+$("add").onclick=addWorkout;
+$("list").onclick=e=>{const b=e.target.closest("button[data-id]");if(!b)return;data=data.filter(w=>w.id!=b.dataset.id);save();render()};
+$("lang").onclick=()=>{lang=lang==="ar"?"en":"ar";try{localStorage.setItem("fm_lang",lang)}catch(e){}labels();render()};
+
+// voice
+const norm=s=>s.toLowerCase().replace(/[٠-٩]/g,d=>"٠١٢٣٤٥٦٧٨٩".indexOf(d));
+function parseVoice(raw){
+ const s=norm(raw);
+ const pick=re=>{const m=s.match(re);return m?+m[1]:null};
+ const sets=pick(/(\d+(?:\.\d+)?)\s*(?:مجموعات|مجموعه|مجموعة|sets?)/);
+ const reps=pick(/(\d+(?:\.\d+)?)\s*(?:تكرارات|تكرار|عدات|عدة|reps?)/);
+ const wt=pick(/(\d+(?:\.\d+)?)\s*(?:كيلو|كجم|kg|kilos?)/);
+ const found=EX.find(e=>s.includes(e[0].toLowerCase())||s.includes(e[1]));
+ if(found)$("ex").value=lang==="ar"?found[1]:found[0];
+ if(sets)$("sets").value=sets;if(reps)$("reps").value=reps;if(wt!==null)$("wt").value=wt;
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+$("mic").onclick=()=>{
+ if(!SR){say(t("nomic"));return}
+ const r=new SR();r.lang=lang==="ar"?"ar-EG":"en-US";r.interimResults=false;
+ $("mic").classList.add("on");say(t("listen"));
+ r.onresult=e=>{const txt=e.results[0][0].transcript;say(t("heard")+txt);parseVoice(txt)};
+ r.onerror=()=>$("mic").classList.remove("on");
+ r.onend=()=>$("mic").classList.remove("on");
+ try{r.start()}catch(e){$("mic").classList.remove("on")}
+};
+
+labels();render();
+if("serviceWorker" in navigator)window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+</script>
+</body>
+</html>
